@@ -1,4 +1,4 @@
 enocean==1.0.0
 paho-mqtt==2.2.0
-pyyaml==6.0.3
+pyyaml==6.0.4
 tinydb==4.9.0
