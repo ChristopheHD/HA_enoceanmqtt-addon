@@ -12,7 +12,7 @@ RUN python3 -m venv /app/venv && \
     pip3 install --no-cache-dir -r /build/requirements.txt
 RUN . /app/venv/bin/activate && \
     python3 -m pip install --upgrade pip && \
-    git clone -b v6.0.0 --single-branch --depth 1 https://github.com/ChristopheHD/HA_enoceanmqtt.git && \
+    git clone -b christophehd-tcp-gateway-reconnect --single-branch --depth 1 https://github.com/ChristopheHD/HA_enoceanmqtt.git && \
     mkdir -p enocean-mqtt && \
     cp -rf ./HA_enoceanmqtt/enoceanmqtt enocean-mqtt/ && \
     rm -rf ./HA_enoceanmqtt && \
