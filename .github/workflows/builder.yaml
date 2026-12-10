@@ -26,8 +26,8 @@ jobs:
       url: ${{ steps.normalize.outputs.url }}
       registry_prefix: ${{ steps.normalize.outputs.registry_prefix }}
       version: ${{ steps.normalize.outputs.version }}
+      latest_tag: ${{ steps.normalize.outputs.latest_tag }}
       publish: ${{ github.event_name != 'pull_request' || (github.event.pull_request.base.ref == 'master' && github.event.pull_request.head.ref == 'next_release') }}
-      image_tags: ${{ steps.normalize.outputs.image_tags }}
     steps:
       - name: Check out the repository
         uses: actions/checkout@v7.0.1
@@ -46,15 +46,9 @@ jobs:
           echo "registry_prefix=${image%/*}" >> "$GITHUB_OUTPUT"
           version=${{ steps.info.outputs.version }}
           echo "version=${version}" >> "$GITHUB_OUTPUT"
-          delimiter="image_tags_$(date +%s%N)_${RANDOM}"
-          {
-            echo "image_tags<<${delimiter}"
-            echo "${version}"
-            if [[ "$GITHUB_EVENT_NAME" != "pull_request" ]]; then
-              echo "latest"
-            fi
-            echo "${delimiter}"
-          } >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_REF" == "refs/heads/master" ]]; then
+            echo "latest_tag=latest" >> "$GITHUB_OUTPUT"
+          fi
           name=${{ steps.info.outputs.name }}
           echo "name=${name}" >> "$GITHUB_OUTPUT"
           description=${{ steps.info.outputs.description }}
@@ -95,7 +89,9 @@ jobs:
           arch: ${{ matrix.arch }}
           container-registry-password: ${{ secrets.GITHUB_TOKEN }}
           image: ${{ matrix.image }}
-          image-tags: ${{ needs.prepare.outputs.image_tags }}
+          image-tags: |
+            ${{ needs.prepare.outputs.version }}
+            ${{ needs.prepare.outputs.latest_tag }}
           push: ${{ needs.prepare.outputs.publish }}
           version: ${{ needs.prepare.outputs.version }}
           context: addon/
@@ -120,5 +116,7 @@ jobs:
           architectures: ${{ needs.prepare.outputs.architectures }}
           container-registry-password: ${{ secrets.GITHUB_TOKEN }}
           image-name: ${{ needs.prepare.outputs.image_name }}
-          image-tags: ${{ needs.prepare.outputs.image_tags }}
+          image-tags: |
+            ${{ needs.prepare.outputs.version }}
+            ${{ needs.prepare.outputs.latest_tag }}
           registry-prefix: ${{ needs.prepare.outputs.registry_prefix }}
