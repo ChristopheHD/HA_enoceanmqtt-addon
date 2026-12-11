@@ -172,8 +172,32 @@ jobs:
         with:
           architectures: ${{ needs.prepare.outputs.architectures }}
           container-registry-password: ${{ secrets.GITHUB_TOKEN }}
+          cosign: false
           image-name: ${{ needs.prepare.outputs.image_name }}
           image-tags: |
             ${{ needs.prepare.outputs.version }}
             ${{ needs.prepare.outputs.latest_tag }}
           registry-prefix: ${{ needs.prepare.outputs.registry_prefix }}
+
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+
+      - name: Sign multi-arch manifest
+        env:
+          IMAGE_REF: ${{ needs.prepare.outputs.registry_prefix }}/${{ needs.prepare.outputs.image_name }}:${{ needs.prepare.outputs.version }}
+        run: |
+          for attempt in {1..5}; do
+            if cosign sign --yes "${IMAGE_REF}"; then
+              echo "Signed: ${IMAGE_REF}"
+              exit 0
+            fi
+
+            if [[ "${attempt}" -lt 5 ]]; then
+              delay=$((2 ** attempt))
+              echo "Signing attempt ${attempt} failed; retrying in ${delay}s..."
+              sleep "${delay}"
+            fi
+          done
+
+          echo "::error::Failed to sign manifest ${IMAGE_REF}"
+          exit 1
