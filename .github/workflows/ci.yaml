@@ -93,16 +93,26 @@ jobs:
           PUBLISH: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/master') || (github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'master' && github.event.pull_request.head.ref == 'next_release') }}
           LATEST_TAG: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' && 'latest' || '' }}
         run: |
-          image="$ADDON_IMAGE"
+          strip_quotes() {
+            local value="$1"
+            if [[ "$value" == \"*\" ]]; then
+              value="${value#\"}"
+              value="${value%\"}"
+            fi
+            printf '%s' "$value"
+          }
+
+          image=$(strip_quotes "$ADDON_IMAGE")
           echo "image_name=${image##*/}" >> "$GITHUB_OUTPUT"
           echo "registry_prefix=${image%/*}" >> "$GITHUB_OUTPUT"
-          echo "version=$ADDON_VERSION" >> "$GITHUB_OUTPUT"
+          echo "version=$(strip_quotes "$ADDON_VERSION")" >> "$GITHUB_OUTPUT"
           echo "latest_tag=$LATEST_TAG" >> "$GITHUB_OUTPUT"
           echo "publish=$PUBLISH" >> "$GITHUB_OUTPUT"
-          echo "name=$ADDON_NAME" >> "$GITHUB_OUTPUT"
-          echo "description=$ADDON_DESCRIPTION" >> "$GITHUB_OUTPUT"
-          if [[ -n "$ADDON_URL" && "$ADDON_URL" != "null" ]]; then
-            echo "url=$ADDON_URL" >> "$GITHUB_OUTPUT"
+          echo "name=$(strip_quotes "$ADDON_NAME")" >> "$GITHUB_OUTPUT"
+          echo "description=$(strip_quotes "$ADDON_DESCRIPTION")" >> "$GITHUB_OUTPUT"
+          url=$(strip_quotes "$ADDON_URL")
+          if [[ -n "$url" && "$url" != "null" ]]; then
+            echo "url=$url" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Prepare build matrix
