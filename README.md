@@ -78,15 +78,15 @@ For more information on how to contribute, please visit [Contribution Guidelines
 [![Python][Python-badge]][Python-url] - A general-purpose programming language
 
 [Python-badge]: https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python
-[Python-url]: }
+[Python-url]: https://www.python.org/
 [![Docker][Docker-badge]][Docker-url] - An open-source platform for deploying applications
 
 [Docker-badge]: https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker
-[Docker-url]: }
+[Docker-url]: https://www.docker.com/
 [![MQTT][MQTT-badge]][MQTT-url] - Lightweight messaging protocol
 
 [MQTT-badge]: https://img.shields.io/badge/MQTT-C92C3E?style=for-the-badge&logo=mqtt
-[MQTT-url]: }
+[MQTT-url]: https://mqtt.org/
 
 <img src="https://raw.githubusercontent.com/mak-gitdev/HA_enoceanmqtt-addon/master/.github/images/install_addon.svg" alt="Install app" width="75%"/>
 <br/>
