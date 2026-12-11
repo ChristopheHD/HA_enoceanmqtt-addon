@@ -1,10 +1,10 @@
----
-name: Builder
+name: CI
 
 on:
   pull_request:
     branches:
       - master
+      - next_release
   push:
     branches:
       - master
@@ -14,8 +14,52 @@ permissions:
   contents: read
 
 jobs:
+  find:
+    name: Find add-ons
+    runs-on: ubuntu-latest
+    outputs:
+      addons: ${{ steps.addons.outputs.addons_list }}
+    steps:
+      - name: ⤵️ Check out code from GitHub
+        uses: actions/checkout@v7.0.1
+
+      - name: 🔍 Find add-on directories
+        id: addons
+        uses: home-assistant/actions/helpers/find-addons@2026.11.0
+
+  lint:
+    name: Lint add-on ${{ matrix.path }}
+    runs-on: ubuntu-latest
+    needs: find
+    strategy:
+      matrix:
+        path: ${{ fromJson(needs.find.outputs.addons) }}
+    steps:
+      - name: ⤵️ Check out code from GitHub
+        uses: actions/checkout@v7.0.1
+
+      - name: 🚀 Run Home Assistant Add-on Lint
+        uses: frenck/action-addon-linter@v2.21.0
+        with:
+          path: "./${{ matrix.path }}"
+
+  startup-tests:
+    name: Test add-on startup configuration
+    runs-on: ubuntu-latest
+    steps:
+      - name: ⤵️ Check out code from GitHub
+        uses: actions/checkout@v7.0.1
+
+      - name: 🐍 Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.x"
+
+      - name: 🧪 Run startup configuration tests
+        run: python -m unittest discover -s tests -v
+
   prepare:
-    name: Prepare
+    name: Prepare image build
     runs-on: ubuntu-latest
     outputs:
       architectures: ${{ steps.info.outputs.architectures }}
@@ -27,7 +71,7 @@ jobs:
       registry_prefix: ${{ steps.normalize.outputs.registry_prefix }}
       version: ${{ steps.normalize.outputs.version }}
       latest_tag: ${{ steps.normalize.outputs.latest_tag }}
-      publish: ${{ github.event_name != 'pull_request' || (github.event.pull_request.base.ref == 'master' && github.event.pull_request.head.ref == 'next_release') }}
+      publish: ${{ steps.normalize.outputs.publish }}
     steps:
       - name: Check out the repository
         uses: actions/checkout@v7.0.1
@@ -40,22 +84,25 @@ jobs:
 
       - name: Normalize app information
         id: normalize
+        env:
+          ADDON_IMAGE: ${{ steps.info.outputs.image }}
+          ADDON_VERSION: ${{ steps.info.outputs.version }}
+          ADDON_NAME: ${{ steps.info.outputs.name }}
+          ADDON_DESCRIPTION: ${{ steps.info.outputs.description }}
+          ADDON_URL: ${{ steps.info.outputs.url }}
+          PUBLISH: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/master') || (github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'master' && github.event.pull_request.head.ref == 'next_release') }}
+          LATEST_TAG: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' && 'latest' || '' }}
         run: |
-          image=${{ steps.info.outputs.image }}
+          image="$ADDON_IMAGE"
           echo "image_name=${image##*/}" >> "$GITHUB_OUTPUT"
           echo "registry_prefix=${image%/*}" >> "$GITHUB_OUTPUT"
-          version=${{ steps.info.outputs.version }}
-          echo "version=${version}" >> "$GITHUB_OUTPUT"
-          if [[ "$GITHUB_REF" == "refs/heads/master" ]]; then
-            echo "latest_tag=latest" >> "$GITHUB_OUTPUT"
-          fi
-          name=${{ steps.info.outputs.name }}
-          echo "name=${name}" >> "$GITHUB_OUTPUT"
-          description=${{ steps.info.outputs.description }}
-          echo "description=${description}" >> "$GITHUB_OUTPUT"
-          url=${{ steps.info.outputs.url }}
-          if [[ -n "$url" && "$url" != "null" ]]; then
-            echo "url=${url}" >> "$GITHUB_OUTPUT"
+          echo "version=$ADDON_VERSION" >> "$GITHUB_OUTPUT"
+          echo "latest_tag=$LATEST_TAG" >> "$GITHUB_OUTPUT"
+          echo "publish=$PUBLISH" >> "$GITHUB_OUTPUT"
+          echo "name=$ADDON_NAME" >> "$GITHUB_OUTPUT"
+          echo "description=$ADDON_DESCRIPTION" >> "$GITHUB_OUTPUT"
+          if [[ -n "$ADDON_URL" && "$ADDON_URL" != "null" ]]; then
+            echo "url=$ADDON_URL" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Prepare build matrix
@@ -71,9 +118,9 @@ jobs:
     needs: prepare
     runs-on: ${{ matrix.os }}
     permissions:
-      contents: read # To check out the code
-      id-token: write # Write needed for Cosign signing (issue OIDC token for signing)
-      packages: write # To push built images to GitHub Container Registry
+      contents: read
+      id-token: write
+      packages: write
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.prepare.outputs.build_matrix) }}
@@ -100,15 +147,15 @@ jobs:
             io.hass.name=${{ needs.prepare.outputs.name }}
             io.hass.description=${{ needs.prepare.outputs.description }}
             ${{ needs.prepare.outputs.url && format('io.hass.url={0}', needs.prepare.outputs.url) || '' }}
-            
+
   manifest:
     name: Publish multi-arch manifest
     needs: [prepare, build]
     if: needs.prepare.outputs.publish == 'true'
     runs-on: ubuntu-latest
     permissions:
-      id-token: write # Write needed for Cosign signing (issue OIDC token for signing)
-      packages: write # To push the manifest to GitHub Container Registry
+      id-token: write
+      packages: write
     steps:
       - name: Publish multi-arch manifest
         uses: home-assistant/builder/actions/publish-multi-arch-manifest@2026.09.0
