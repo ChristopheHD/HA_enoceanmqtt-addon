@@ -1,3 +1,9 @@
+## 6.0.1
+
+### 🔧 What's Fixed
+
+- Automatic reconnection to TCP keys (https://github.com/ChristopheHD/HA_enoceanmqtt-addon/issues/159)
+
 ## 6.0.0
 
 ### ✨ What's New
